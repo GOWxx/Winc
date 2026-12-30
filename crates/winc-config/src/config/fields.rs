@@ -153,7 +153,6 @@ pub(super) static SECTIONS: &[(&str, &[Field])] = &[
     ("markdown", MARKDOWN),
     ("latex", LATEX),
     ("update", UPDATE),
-    ("telemetry", TELEMETRY),
     ("terminal", TERMINAL),
     ("vim", VIM),
     ("git", GIT),
@@ -350,8 +349,6 @@ const LATEX: &[Field] = &[
 /// `update` 一节。
 const UPDATE: &[Field] = &[bool_field!("autoCheck", update_auto_check)];
 
-/// `telemetry` 一节。
-const TELEMETRY: &[Field] = &[bool_field!("enabled", telemetry_enabled)];
 
 /// `vim` 一节。
 const VIM: &[Field] = &[

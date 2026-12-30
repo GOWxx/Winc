@@ -1,0 +1,28 @@
+name: Fork · Windows build
+
+on:
+  push:
+    branches: [gowxx]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build winc and winc-pty
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p winc -p winc-pty
+
+      - name: Upload executables
+        uses: actions/upload-artifact@v4
+        with:
+          name: fork-windows-x64
+          path: |
+            target/x86_64-pc-windows-msvc/release/winc.exe
+            target/x86_64-pc-windows-msvc/release/winc-pty.exe
+          if-no-files-found: error

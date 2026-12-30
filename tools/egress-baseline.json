@@ -1,0 +1,11 @@
+{
+  "comment": "Hosts the audited upstream code is allowed to contact. Adding an entry here is a deliberate decision - review the same change in the upstream diff first.",
+  "allowed_hosts": [
+    "winc.si",
+    "api.winc.si",
+    "github.com",
+    "api.github.com",
+    "codeload.github.com",
+    "raw.githubusercontent.com"
+  ]
+}
