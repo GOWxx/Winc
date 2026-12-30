@@ -47,6 +47,8 @@ impl Setting {
             Setting::AutoPair(pair) => Some(auto_pair_desc(pair)),
             Setting::DropFolder => Some(t!("settings-drop-folder-desc")),
             Setting::FindInFiles => Some(t!("settings-find-in-files-desc")),
+            Setting::SearchPreviewChars => Some(t!("settings-search-preview-chars-desc")),
+            Setting::SearchPreviewBefore => Some(t!("settings-search-preview-before-desc")),
             Setting::StickyScroll => Some(t!("settings-sticky-scroll-desc")),
             Setting::ScrollBeyondLastLine => Some(t!("settings-scroll-beyond-last-line-desc")),
             Setting::VimMode => Some(t!("settings-vim-mode-desc")),

@@ -97,6 +97,8 @@ impl Walk {
                 paths,
                 skip,
                 exclude,
+                preview_chars: self.preview.chars,
+                preview_before: self.preview.before,
             },
             skipped,
         }
@@ -160,7 +162,9 @@ impl Walk {
                         .get(index)
                         .ok_or(io::ErrorKind::InvalidData)?;
                     (self.dirty.get(path))
-                        .and_then(|rope| Searcher::new(&self.matcher, &self.run.budget).text(rope))
+                        .and_then(|rope| {
+                            Searcher::new(&self.matcher, &self.run.budget, self.preview).text(rope)
+                        })
                         .map(|matches| (path.clone(), matches, false))
                 }
             };

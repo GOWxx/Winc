@@ -28,7 +28,15 @@ fn large_gb18030_search_uses_decoded_columns_after_an_ascii_header() {
     )
     .unwrap();
     let (matches, lossy) =
-        search_file(&matcher, &mut Vec::new(), &path, 1, &AtomicBool::new(false)).unwrap();
+        search_file(
+            &matcher,
+            &mut Vec::new(),
+            &path,
+            1,
+            Preview::default(),
+            &AtomicBool::new(false),
+        )
+        .unwrap();
     assert!(!lossy);
     assert_eq!(matches.len(), 1);
     assert_eq!((matches[0].line, matches[0].cols.clone()), (1, 6..10));
@@ -50,7 +58,7 @@ fn cached_line_bounds_and_indent_preserve_previews_across_lines() {
     .unwrap();
     assert!(multiline.is_multiline());
     let (joined, starts) = joined_text(source);
-    let multi = joined_matches(&multiline, &joined, &starts, 10);
+    let multi = joined_matches(&multiline, &joined, &starts, 10, Preview::default());
 
     let single = Matcher::new(
         "foo",
@@ -63,7 +71,7 @@ fn cached_line_bounds_and_indent_preserve_previews_across_lines() {
     .unwrap();
     let mut plain = Vec::new();
     let _ = for_each_line(source, 0, true, |index, line| {
-        collect(&single, index, line, &mut plain, 10)
+        collect(&single, index, line, &mut plain, 10, Preview::default())
     });
 
     assert_eq!(multi, plain);

@@ -9,7 +9,7 @@ use std::thread;
 
 use winc_core::Lines;
 
-use crate::lines::{LineMatch, search_lines};
+use crate::lines::{LineMatch, Preview, search_lines};
 use crate::matcher::Matcher;
 use crate::query::Filter;
 use crate::scan::search_file;
@@ -180,15 +180,18 @@ pub struct Searcher<'a> {
     /// 读文件的缓冲，同一线程复用。
     buffer: Vec<u8>,
     budget: &'a Budget,
+    /// 搜索结果预览的长度选项。
+    preview: Preview,
 }
 
 impl<'a> Searcher<'a> {
-    /// 按 `matcher` 搜索，匹配数计入 `budget`。
-    pub fn new(matcher: &Matcher, budget: &'a Budget) -> Self {
+    /// 按 `matcher` 搜索，匹配数计入 `budget`，预览按 `preview` 截取。
+    pub fn new(matcher: &Matcher, budget: &'a Budget, preview: Preview) -> Self {
         Self {
             matcher: matcher.clone(),
             buffer: Vec::new(),
             budget,
+            preview,
         }
     }
 
@@ -201,6 +204,7 @@ impl<'a> Searcher<'a> {
             &mut self.buffer,
             path,
             limit,
+            self.preview,
             self.budget.stop_flag(),
         )?;
         (!matches.is_empty()).then_some((matches, lossy))
@@ -208,7 +212,7 @@ impl<'a> Searcher<'a> {
 
     /// 搜索内存中的文本（有未保存修改的文档）；没有匹配时返回 `None`。
     pub fn text(&self, text: &impl Lines) -> Option<Vec<LineMatch>> {
-        let matches = search_lines(&self.matcher, text, self.budget.remaining()?);
+        let matches = search_lines(&self.matcher, text, self.budget.remaining()?, self.preview);
         (!matches.is_empty()).then_some(matches)
     }
 }
@@ -222,6 +226,7 @@ pub fn search_parallel(
     paths: impl Iterator<Item = PathBuf>,
     matcher: &Matcher,
     budget: &Budget,
+    preview: Preview,
     visit: impl Fn(&mut Searcher<'_>, &Path) -> ControlFlow<()> + Sync,
 ) {
     let threads = thread::available_parallelism()
@@ -241,14 +246,14 @@ pub fn search_parallel(
     thread::scope(|scope| {
         for _ in 1..threads {
             scope.spawn(|| {
-                let mut searcher = Searcher::new(matcher, budget);
+                let mut searcher = Searcher::new(matcher, budget, preview);
                 while let Some(path) = queue.pop() {
                     handle(&mut searcher, &path);
                 }
             });
         }
 
-        let mut searcher = Searcher::new(matcher, budget);
+        let mut searcher = Searcher::new(matcher, budget, preview);
         for path in paths {
             if budget.stopped() {
                 break;

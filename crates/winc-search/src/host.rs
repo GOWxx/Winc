@@ -124,6 +124,10 @@ pub struct Request {
     pub skip: Vec<Vec<u8>>,
     /// 排除的条目。
     pub exclude: Exclusion,
+    /// 搜索结果预览最多保留的字符数（含匹配前的部分）；`0` 表示不截断。
+    pub preview_chars: usize,
+    /// 搜索结果预览中匹配之前最多保留的字符数。
+    pub preview_before: usize,
 }
 
 /// 远端写回的一条结果。
@@ -163,6 +167,8 @@ impl Request {
             .flag(q.include_ignored)
             .text(&separators(&q.exclude))
             .text(&q.required)
+            .u64(self.preview_chars as u64)
+            .u64(self.preview_before as u64)
             .text(self.region.as_deref().unwrap_or_default())
             .u64(self.limit as u64);
         match self.mode {
@@ -192,6 +198,8 @@ impl Request {
             exclude: input.text()?,
             required: input.text()?,
         };
+        let preview_chars = usize::try_from(input.u64()?).map_err(|_| invalid())?;
+        let preview_before = usize::try_from(input.u64()?).map_err(|_| invalid())?;
         let region = Some(input.text()?).filter(|region| !region.is_empty());
         let limit = usize::try_from(input.u64()?).map_err(|_| invalid())?;
         let mode = match input.u8()? {
@@ -211,6 +219,8 @@ impl Request {
             paths: input.list()?,
             skip: input.list()?,
             exclude: Exclusion::decode(&mut input)?,
+            preview_chars,
+            preview_before,
         };
         input.finish()?;
         Ok(request)
@@ -496,6 +506,7 @@ pub fn serve(request: &Request, output: impl Write + Send) -> io::Result<()> {
     use std::sync::{Mutex, PoisonError};
 
     use crate::engine::{Budget, Scope, search_parallel};
+    use crate::lines::Preview;
     use crate::matcher::Matcher;
     use crate::query::Filter;
 
@@ -538,10 +549,15 @@ pub fn serve(request: &Request, output: impl Write + Send) -> io::Result<()> {
         })
     };
     let budget = Budget::new(request.limit);
+    let preview = Preview {
+        chars: request.preview_chars,
+        before: request.preview_before,
+    };
     search_parallel(
         scope.paths(budget.stop_flag()),
         &matcher,
         &budget,
+        preview,
         |searcher, file: &Path| {
             if let Some(&index) = skip.get(file) {
                 return match send(&Record::Skipped(index)) {

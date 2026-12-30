@@ -160,7 +160,9 @@ impl Setting {
             | Setting::GitScanDepth
             | Setting::GitInlineBlameHoverDelay
             | Setting::LspInitializeTimeout
-            | Setting::AiTimeout => SettingControl::Stepper,
+            | Setting::AiTimeout
+            | Setting::SearchPreviewChars
+            | Setting::SearchPreviewBefore => SettingControl::Stepper,
             Setting::Theme => SettingControl::Themes,
             Setting::LightTheme | Setting::DarkTheme => SettingControl::ThemeList,
             Setting::SystemTitleBar

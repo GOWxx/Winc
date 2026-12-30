@@ -273,7 +273,12 @@ fn files() -> Vec<Section> {
         ),
         group(
             t!("settings-group-find"),
-            vec![S::FindInFiles, S::FilesExclude],
+            vec![
+                S::FindInFiles,
+                S::SearchPreviewChars,
+                S::SearchPreviewBefore,
+                S::FilesExclude,
+            ],
         ),
         group(
             t!("settings-group-open-editors"),

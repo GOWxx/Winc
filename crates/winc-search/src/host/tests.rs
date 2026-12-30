@@ -21,6 +21,8 @@ fn request(mode: Mode) -> Request {
             root: b"/srv/app".to_vec(),
             patterns: Some(vec!["build".into(), "*.log".into()]),
         },
+        preview_chars: 250,
+        preview_before: 26,
     }
 }
 
@@ -90,6 +92,8 @@ fn serving_searches_the_tree_and_reports_skipped_files() {
             root: bytes(""),
             patterns: Some(vec!["gen".into()]),
         },
+        preview_chars: 250,
+        preview_before: 26,
     };
     let mut output = Vec::new();
     search(&request.encode(), &mut output).unwrap();

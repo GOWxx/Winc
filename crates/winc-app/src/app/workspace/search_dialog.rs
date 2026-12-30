@@ -611,6 +611,8 @@ impl App {
         } else {
             self.extra_folders()
         };
+        let preview = self.search_preview();
+        self.search_dialog.engine.set_preview(preview);
         self.search_dialog.engine.set_extra_folders(extra);
         if query.text.is_empty()
             || open

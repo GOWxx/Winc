@@ -723,12 +723,28 @@ impl App {
         }
     }
 
+    /// 搜索结果预览的长度选项（`editor.searchPreviewChars` 与 `editor.searchPreviewBefore`）。
+    pub(crate) fn search_preview(&self) -> winc_editor::Preview {
+        winc_editor::Preview {
+            chars: self
+                .config
+                .search_preview_chars
+                .unwrap_or(winc_config::Config::SEARCH_PREVIEW_CHARS),
+            before: self
+                .config
+                .search_preview_before
+                .unwrap_or(winc_config::Config::SEARCH_PREVIEW_BEFORE),
+        }
+    }
+
     /// 按输入框中的条件从头搜索整个目录，或只搜打开的文件（见 [`Self::searches_open_only`]）。
     pub(in crate::app) fn run_global_search(&mut self) {
         self.panels.global.due = None;
         let root = self.editor.root();
         let query = self.panels.global.current_query();
         let wake = self.search_wake();
+        let preview = self.search_preview();
+        self.panels.global.engine.set_preview(preview);
         self.panels
             .global
             .engine

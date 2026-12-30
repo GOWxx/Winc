@@ -297,7 +297,9 @@ impl Setting {
             | S::OpenEditors
             | S::OpenEditorsPosition
             | S::AutoReveal
-            | S::FindInFiles => SettingsPage::Files,
+            | S::FindInFiles
+            | S::SearchPreviewChars
+            | S::SearchPreviewBefore => SettingsPage::Files,
             S::DragAndDrop
             | S::DetectLanguageOnPaste
             | S::WordSeparators

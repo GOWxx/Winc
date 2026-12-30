@@ -219,6 +219,52 @@ pub(super) const EDITOR: &[Field] = &[
             Some(Json::String(value.into()))
         },
     },
+    Field {
+        key: "searchPreviewChars",
+        hint: Hint::Number,
+        read: |config, value, name, problems| {
+            let label = t!("config-label-search-preview-chars");
+            config.search_preview_chars =
+                read_number(value, name, Config::SEARCH_PREVIEW_CHARS_RANGE, label, problems)
+                    .filter(|v| {
+                        let whole = v.fract() == 0.0;
+                        if !whole {
+                            let value = v.to_string();
+                            problems.with_value(t!("config-not-integer", name = name, value = value));
+                        }
+                        whole
+                    })
+                    .map(|v| v as usize)
+        },
+        write: |config| {
+            config
+                .search_preview_chars
+                .map(|chars| Json::Number(chars as f64))
+        },
+    },
+    Field {
+        key: "searchPreviewBefore",
+        hint: Hint::Number,
+        read: |config, value, name, problems| {
+            let label = t!("config-label-search-preview-before");
+            config.search_preview_before =
+                read_number(value, name, Config::SEARCH_PREVIEW_BEFORE_RANGE, label, problems)
+                    .filter(|v| {
+                        let whole = v.fract() == 0.0;
+                        if !whole {
+                            let value = v.to_string();
+                            problems.with_value(t!("config-not-integer", name = name, value = value));
+                        }
+                        whole
+                    })
+                    .map(|v| v as usize)
+        },
+        write: |config| {
+            config
+                .search_preview_before
+                .map(|chars| Json::Number(chars as f64))
+        },
+    },
     bool_field!("stickyScroll", sticky_scroll),
     bool_field!("scrollBeyondLastLine", scroll_beyond_last_line),
     bool_field!("dragAndDrop", drag_and_drop),

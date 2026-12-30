@@ -164,6 +164,16 @@ pub struct Config {
     pub drop_folder: Option<FolderDrop>,
     /// 「在文件中查找」打开在哪里；没写时按键位方案：`idea` 为对话框，否则为侧栏。
     pub find_in_files: Option<SearchStyle>,
+    /// 搜索结果每行预览最多保留的字符数（含匹配前的部分）；`0` 表示不截断。
+    ///
+    /// 未设置时为 [`Config::SEARCH_PREVIEW_CHARS`]（250，与 VS Code 的搜索视图一致）。可用范围见
+    /// [`Config::SEARCH_PREVIEW_CHARS_RANGE`]。
+    pub search_preview_chars: Option<usize>,
+    /// 搜索结果预览中匹配之前最多保留的字符数。
+    ///
+    /// 未设置时为 [`Config::SEARCH_PREVIEW_BEFORE`]（26，与 VS Code 的搜索视图一致）。可用范围见
+    /// [`Config::SEARCH_PREVIEW_BEFORE_RANGE`]。
+    pub search_preview_before: Option<usize>,
     /// 已经打开了目录的窗口里再打开另一个目录时，`true` 在新窗口打开，`false` 在此窗口打开
     /// （替换当前目录）；没写时每次询问。
     ///
@@ -1206,6 +1216,18 @@ impl Config {
     ///
     /// 超出范围的值在读入时忽略并报告；上限取自调参，足够多又不会让标签栏无法使用。
     pub const MAX_TABS_RANGE: std::ops::RangeInclusive<f32> = 0.0..=99.0;
+    /// 搜索结果预览长度的默认值（字符），与 VS Code 的搜索视图一致。
+    pub const SEARCH_PREVIEW_CHARS: usize = 250;
+    /// 搜索结果预览长度的合法范围（字符）；0 为不截断。
+    ///
+    /// 超出范围的值在读入时忽略并报告；上限与编辑器单行的显示上限相同。
+    pub const SEARCH_PREVIEW_CHARS_RANGE: std::ops::RangeInclusive<f32> = 0.0..=10_000.0;
+    /// 搜索结果预览中匹配之前字数的默认值，与 VS Code 的搜索视图一致。
+    pub const SEARCH_PREVIEW_BEFORE: usize = 26;
+    /// 搜索结果预览中匹配之前字数的合法范围（字符）。
+    ///
+    /// 超出范围的值在读入时忽略并报告。
+    pub const SEARCH_PREVIEW_BEFORE_RANGE: std::ops::RangeInclusive<f32> = 0.0..=250.0;
     /// Vim 模式下光标与窗口上下边缘之间保留行数的可用范围（行）。
     ///
     /// 超出范围的值在读入时忽略并报告；上限取自调参，超过窗口高度一半的值效果相同。

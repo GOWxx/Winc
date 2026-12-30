@@ -229,6 +229,8 @@ settings-tab-width = Tab Width
 settings-insert-spaces = Insert Spaces
 settings-insert-spaces-desc = Insert spaces instead of a tab character when pressing Tab. Existing indentation and .editorconfig still take precedence.
 settings-max-tabs = Tab Limit
+settings-search-preview-chars = Search Preview Length
+settings-search-preview-before = Search Preview Before
 settings-max-tabs-unlimited = ∞
 settings-auto-save = Auto Save
 settings-auto-save-off = Off
@@ -563,6 +565,8 @@ settings-highlight-active-bracket-pair-desc = Draw the guides of the pair contai
 settings-editor-ligatures-desc = Show ->, === and similar as ligatures in the editor and the terminal when the font has them
 settings-italic-comments-desc = Show code comments in italics
 settings-max-tabs-desc = Close the least recently used tabs past the limit, except unsaved and pinned ones, 0 for no limit
+settings-search-preview-chars-desc = Maximum characters shown for each search result line, including text before the match; 0 shows the whole line
+settings-search-preview-before-desc = Maximum characters kept before the match in a search result preview
 settings-http-response-beside-desc = Show an .http response in a pane beside the request file instead of a new tab
 settings-open-places-beside-desc = Open a clicked definition, implementation or usage from a popup list in the adjacent pane, or in the current pane when off
 settings-wheel-zoom-desc = Zoom the editor, terminal, Markdown preview, PDFs, and images with Ctrl (⌘ on macOS) and the scroll wheel

@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError, atomic::Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 use ropey::Rope;
-use winc_search::{Budget, Filter, Matcher, Searcher};
+use winc_search::{Budget, Filter, Matcher, Preview, Searcher};
 pub use winc_search::{LineMatch, MAX_THREADS, Query};
 
 use crate::document::{Document, DocumentId};
@@ -160,6 +160,8 @@ pub struct ProjectSearch {
     folder: Option<(String, Filter)>,
     /// 按 `query` 编译好的匹配器，重新搜索个别文件时复用；查询为空或无法编译时为 `None`。
     matcher: Option<Matcher>,
+    /// 搜索结果预览的长度选项，见 [`Self::set_preview`]。
+    preview: Preview,
     /// [`Self::start`] 收到的唤醒回调，后台重新搜索一批文件时同样使用；与 `matcher` 同时设置。
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
     total: usize,
@@ -212,6 +214,12 @@ impl ProjectSearch {
     /// 工作区根目录，对附加的目录按文件名和完整路径匹配。
     pub fn set_extra_folders(&mut self, folders: Vec<PathBuf>) {
         self.extra = folders;
+    }
+
+    /// 设置搜索结果预览的长度选项（`editor.searchPreviewChars` 等），下一次 [`Self::start`]
+    /// 起生效。
+    pub fn set_preview(&mut self, preview: Preview) {
+        self.preview = preview;
     }
 
     /// 按新条件从头搜索，旧的搜索作废。
@@ -603,7 +611,7 @@ impl ProjectSearch {
             return;
         }
         let budget = Budget::new(MAX_RESULTS);
-        let mut searcher = Searcher::new(matcher, &budget);
+        let mut searcher = Searcher::new(matcher, &budget, self.preview);
         let mut found = match rope {
             Some(rope) => searcher.text(rope).map(|matches| (matches, false)),
             None => searcher.file(path),

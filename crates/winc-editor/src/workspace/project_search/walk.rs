@@ -7,7 +7,7 @@ use std::sync::mpsc::Sender;
 use std::thread;
 
 use winc_backend::remote::Stopper;
-use winc_search::Scope;
+use winc_search::{Preview, Scope};
 
 use super::*;
 
@@ -49,6 +49,7 @@ impl ProjectSearch {
             extra: Arc::clone(&self.labelled),
             query,
             matcher: matcher.clone(),
+            preview: self.preview,
             source,
             dirty,
             dirty_by_name,
@@ -125,6 +126,7 @@ pub(super) struct Walk {
     pub(super) extra: Arc<[(String, PathBuf)]>,
     pub(super) query: Query,
     pub(super) matcher: Matcher,
+    pub(super) preview: Preview,
     pub(super) source: Source,
     pub(super) dirty: Arc<HashMap<PathBuf, Rope>>,
     /// 本机未保存文档按文件名分组的规范路径与内容：先按文件名快速跳过无关文件，命中时再比对规范路径。
@@ -182,7 +184,7 @@ impl Walk {
                 threads.spawn(|| self.search_remote(request, sender));
             }
             let paths = scope.paths(self.run.budget.stop_flag());
-            winc_search::search_parallel(paths, &self.matcher, &self.run.budget, {
+            winc_search::search_parallel(paths, &self.matcher, &self.run.budget, self.preview, {
                 |searcher, path| {
                     let found = match self.dirty_rope(path) {
                         Some(rope) => searcher.text(rope).map(|matches| (matches, false)),
@@ -224,7 +226,7 @@ impl Walk {
     /// 按内存中的内容搜索未命名的文档，结果以 [`untitled_key`] 为键、以名字为相对路径；达到
     /// 上限、或界面线程已不再接收时返回 `Break`。
     fn search_untitled(&self, untitled: &[Untitled], sender: &Sender<Message>) -> ControlFlow<()> {
-        let searcher = Searcher::new(&self.matcher, &self.run.budget);
+        let searcher = Searcher::new(&self.matcher, &self.run.budget, self.preview);
         for doc in untitled {
             if self.run.budget.stopped() {
                 return ControlFlow::Break(());

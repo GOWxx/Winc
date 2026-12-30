@@ -1,4 +1,4 @@
-name: Fork · Windows build
+name: Fork · build
 
 on:
   push:
@@ -25,4 +25,26 @@ jobs:
           path: |
             target/x86_64-pc-windows-msvc/release/winc.exe
             target/x86_64-pc-windows-msvc/release/winc-pty.exe
+          if-no-files-found: error
+
+  linux-server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add musl target
+        run: rustup target add x86_64-unknown-linux-musl
+
+      - name: Build winc-server (static musl, Linux x86_64)
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl -p winc-server
+
+      - name: Name server as the app expects
+        run: cp target/x86_64-unknown-linux-musl/release/winc-server winc-server-Linux-x86_64
+
+      - name: Upload server
+        uses: actions/upload-artifact@v4
+        with:
+          name: fork-server-linux-x86_64
+          path: winc-server-Linux-x86_64
           if-no-files-found: error

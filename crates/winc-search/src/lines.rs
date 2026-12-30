@@ -7,10 +7,27 @@ use winc_core::Lines;
 
 use crate::matcher::{Matcher, count_chars, joined};
 
-/// 预览中保留匹配之前的最大字符数（字符）；更长时前面用「…」代替。
-const PREVIEW_BEFORE: usize = 24;
-/// 预览的最大字符数（个，取自调参，够显示一行的大部分内容）。
-const PREVIEW_CHARS: usize = 160;
+/// 搜索结果预览的长度选项。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Preview {
+    /// 预览最多保留的字符数（含匹配前的部分）；`0` 表示不截断。
+    pub chars: usize,
+    /// 匹配之前最多保留的字符数。
+    pub before: usize,
+}
+
+impl Default for Preview {
+    /// 与 VS Code 的搜索视图一致：预览最多 250 个字符，匹配之前保留 26 个字符。
+    fn default() -> Self {
+        Self {
+            chars: 250,
+            before: 26,
+        }
+    }
+}
+
+/// 不截断（`chars` 为 0）时每行仍保留的字符上限：与编辑器单行的显示上限相同。
+const PREVIEW_FULL_CHARS: usize = 10_000;
 
 /// 搜索结果中的一处匹配：行号、列范围、预览文本和匹配在预览中的位置。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,14 +43,19 @@ pub struct LineMatch {
 }
 
 /// 搜索内存中的文本（已打开且有未保存修改的文档），最多收 `limit` 处。
-pub fn search_lines(matcher: &Matcher, text: &impl Lines, limit: usize) -> Vec<LineMatch> {
+pub fn search_lines(
+    matcher: &Matcher,
+    text: &impl Lines,
+    limit: usize,
+    preview: Preview,
+) -> Vec<LineMatch> {
     if matcher.is_multiline() {
         let (joined, starts) = joined(text);
-        return joined_matches(matcher, &joined, &starts, limit);
+        return joined_matches(matcher, &joined, &starts, limit, preview);
     }
     let mut matches = Vec::new();
     text.visit_lines(0, usize::MAX, |index, _, line| {
-        collect(matcher, index, line, &mut matches, limit)
+        collect(matcher, index, line, &mut matches, limit, preview)
     });
     matches
 }
@@ -47,6 +69,7 @@ pub(crate) fn joined_matches(
     text: &str,
     starts: &[usize],
     limit: usize,
+    preview: Preview,
 ) -> Vec<LineMatch> {
     let mut out = Vec::new();
     if limit == 0 {
@@ -70,12 +93,12 @@ pub(crate) fn joined_matches(
             m.bytes.0 - m.line_byte,
             m.bytes.1.min(line_end) - m.line_byte,
         );
-        let (preview, highlight) = preview(line, indent, s, e);
+        let (text, highlight) = preview_text(line, indent, s, e, preview);
         let start = starts[m.line];
         out.push(LineMatch {
             line: m.line,
             cols: m.range.0 - start..m.range.1 - start,
-            preview,
+            preview: text,
             highlight,
         });
         if out.len() >= limit {
@@ -115,6 +138,7 @@ pub(crate) fn collect(
     line: &str,
     out: &mut Vec<LineMatch>,
     limit: usize,
+    preview: Preview,
 ) -> ControlFlow<()> {
     if out.len() >= limit {
         return ControlFlow::Break(());
@@ -130,11 +154,11 @@ pub(crate) fn collect(
         let start = col + count_chars(&bytes[byte..s]);
         (byte, col) = (e, start + count_chars(&bytes[s..e]));
         let indent = *indent.get_or_insert_with(|| line_indent(line));
-        let (preview, highlight) = preview(line, indent, s, e);
+        let (text, highlight) = preview_text(line, indent, s, e, preview);
         out.push(LineMatch {
             line: index,
             cols: start..col,
-            preview,
+            preview: text,
             highlight,
         });
 
@@ -154,28 +178,41 @@ fn line_indent(line: &str) -> usize {
 /// 返回匹配所在的预览文本，以及匹配在预览中的字节范围。
 ///
 /// `indent` 是 `line` 行首空白的字节数，`start`、`end` 是匹配在 `line` 中的字节范围。预览去掉
-/// 行首空白；匹配之前超过 [`PREVIEW_BEFORE`] 个字符时截去前面的部分并以「…」代替；总长有上限
-/// （[`PREVIEW_CHARS`]）。
+/// 行首空白；匹配之前超过 `preview.before` 个字符时截去前面的部分并以「…」代替；总长不超过
+/// `preview.chars` 个字符（`0` 表示不截断，最多 [`PREVIEW_FULL_CHARS`] 个字符）。
 ///
 /// # Panics
 ///
 /// `start` 或 `end` 不在 `line` 的字符边界上时 panic。
-fn preview(line: &str, indent: usize, start: usize, end: usize) -> (String, Range<usize>) {
+fn preview_text(
+    line: &str,
+    indent: usize,
+    start: usize,
+    end: usize,
+    preview: Preview,
+) -> (String, Range<usize>) {
     let start = start.max(indent);
     let end = end.max(start);
+    let limit = match preview.chars {
+        0 => PREVIEW_FULL_CHARS,
+        chars => chars,
+    };
 
-    // 匹配前面最多留 `PREVIEW_BEFORE` 个字符。
-    let from = line[indent..start]
-        .char_indices()
-        .rev()
-        .nth(PREVIEW_BEFORE - 1)
-        .map_or(indent, |(b, _)| indent + b);
+    // 匹配前面最多留 `preview.before` 个字符。
+    let from = match preview.before {
+        0 => start,
+        before => line[indent..start]
+            .char_indices()
+            .rev()
+            .nth(before - 1)
+            .map_or(indent, |(b, _)| indent + b),
+    };
     let ellipsis = from > indent;
 
     // 按这一行剩下的长度预留（制表符和控制字符换成的空格不比原字符长），过长的行按上限预留；
     // 预览会一直留在结果里，建好后再去掉截断留下的余量。
     let rest = line.len() - from + if ellipsis { '…'.len_utf8() } else { 0 };
-    let mut text = String::with_capacity(rest.min(PREVIEW_CHARS * 4));
+    let mut text = String::with_capacity(rest.min(limit * 4));
 
     if ellipsis {
         text.push('…');
@@ -195,7 +232,7 @@ fn preview(line: &str, indent: usize, start: usize, end: usize) -> (String, Rang
         }
 
         // 达到字符数上限且匹配已完整时停止；匹配本身超过上限的 4 倍（例如正则 `.*`）时也截断。
-        if count >= PREVIEW_CHARS && (b >= end || count >= 4 * PREVIEW_CHARS) {
+        if count >= limit && (b >= end || count >= 4 * limit) {
             break;
         }
 

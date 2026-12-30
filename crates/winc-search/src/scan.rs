@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use memchr::{memchr_iter, memchr2_iter};
 
 use crate::file::{BINARY_SNIFF, LARGE_FILE, LINE_CAP, OPEN_LIMIT, looks_binary, visible_len};
-use crate::lines::{LineMatch, collect, for_each_line, joined_matches, joined_text};
+use crate::lines::{LineMatch, Preview, collect, for_each_line, joined_matches, joined_text};
 use crate::matcher::Matcher;
 use crate::text::{
     Blocks, Decoded, Encoding, UTF8_BOM, decode, file_encoding, unicode_escapes_view, utf16_text,
@@ -35,6 +35,7 @@ pub fn search_file(
     buffer: &mut Vec<u8>,
     path: &Path,
     limit: usize,
+    preview: Preview,
     cancel: &AtomicBool,
 ) -> Option<(Vec<LineMatch>, bool)> {
     let mut opened = winc_backend::fs::open(path, 0).ok()?;
@@ -66,11 +67,11 @@ pub fn search_file(
         let text = &decoded.text;
         let matches = if matcher.is_multiline() {
             let (text, starts) = joined_text(text);
-            joined_matches(matcher, &text, &starts, limit)
+            joined_matches(matcher, &text, &starts, limit, preview)
         } else {
             let mut matches = Vec::new();
             let _ = for_each_line(text, 0, true, |index, line| {
-                collect(matcher, index, line, &mut matches, limit)
+                collect(matcher, index, line, &mut matches, limit, preview)
             });
             matches
         };
@@ -87,6 +88,7 @@ pub fn search_file(
     let mut search = Stream {
         matcher,
         limit,
+        preview,
         matches: Vec::new(),
         lossy: false,
         saw_non_ascii: false,
@@ -110,7 +112,7 @@ pub fn search_file(
         {
             let first = (!wide).then_some((search.matches, search.lossy));
             let handle = opened.into_handle();
-            search_decoded(matcher, buffer, &handle, size, limit, cancel, first)
+            search_decoded(matcher, buffer, &handle, size, limit, preview, cancel, first)
         }
         Some(()) => Some((search.matches, search.lossy)),
         // 不是 UTF-8：整个读入内存并识别编码，从头重新搜索（文件不超过 `LARGE_FILE`）。
@@ -122,7 +124,7 @@ pub fn search_file(
             let decoded = decode(&bytes);
             let mut matches = Vec::new();
             let _ = for_each_line(&decoded.text, 0, true, |index, line| {
-                collect(matcher, index, line, &mut matches, limit)
+                collect(matcher, index, line, &mut matches, limit, preview)
             });
             Some((matches, decoded.lossy()))
         }
@@ -256,6 +258,7 @@ fn search_decoded(
     file: &winc_backend::fs::Handle,
     size: u64,
     limit: usize,
+    preview: Preview,
     cancel: &AtomicBool,
     first: Option<(Vec<LineMatch>, bool)>,
 ) -> Option<(Vec<LineMatch>, bool)> {
@@ -267,6 +270,7 @@ fn search_decoded(
     let mut search = Stream {
         matcher,
         limit,
+        preview,
         matches: Vec::new(),
         lossy: false,
         saw_non_ascii: false,
@@ -289,6 +293,7 @@ fn search_decoded(
 struct Stream<'a> {
     matcher: &'a Matcher,
     limit: usize,
+    preview: Preview,
     matches: Vec<LineMatch>,
     /// 是否有非 UTF-8 的字节被替换为 U+FFFD（只有大文件会这样）。
     lossy: bool,
@@ -381,9 +386,10 @@ impl Stream<'_> {
                 self.large_lines(lines, eof)
             } else {
                 let text = std::str::from_utf8(lines).ok()?;
-                let (matcher, limit, matches) = (self.matcher, self.limit, &mut self.matches);
+                let (matcher, limit, preview, matches) =
+                    (self.matcher, self.limit, self.preview, &mut self.matches);
                 for_each_line(text, self.index, eof, |index, line| {
-                    collect(matcher, index, line, matches, limit)
+                    collect(matcher, index, line, matches, limit, preview)
                 })
             };
             match flow {
@@ -463,6 +469,7 @@ impl Stream<'_> {
                 &text[start..end],
                 &mut self.matches,
                 self.limit,
+                self.preview,
             )?;
             if next > bytes.len() {
                 // 这是最后一行（`last`），没有下一行。
@@ -481,7 +488,14 @@ impl Stream<'_> {
         self.lossy |= matches!(text, std::borrow::Cow::Owned(_));
         let index = self.index;
         self.index += 1;
-        collect(self.matcher, index, &text, &mut self.matches, self.limit)
+        collect(
+            self.matcher,
+            index,
+            &text,
+            &mut self.matches,
+            self.limit,
+            self.preview,
+        )
     }
 }
 

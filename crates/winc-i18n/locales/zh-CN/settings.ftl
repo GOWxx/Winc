@@ -226,6 +226,8 @@ settings-tab-width = 制表符长度
 settings-insert-spaces = 使用空格缩进
 settings-insert-spaces-desc = 按 Tab 键时插入空格而非制表符（空格数量由制表符长度决定）。文件已有缩进与 .editorconfig 仍然优先。
 settings-max-tabs = 标签数量上限
+settings-search-preview-chars = 搜索预览长度
+settings-search-preview-before = 搜索预览前置字数
 settings-max-tabs-unlimited = 不限制
 settings-auto-save = 自动保存
 settings-auto-save-off = 关闭
@@ -560,6 +562,8 @@ settings-highlight-active-bracket-pair-desc = 用更深的颜色绘制光标所�
 settings-editor-ligatures-desc = 字体支持时，在编辑器和终端中把 ->、=== 等显示为连字
 settings-italic-comments-desc = 以斜体显示代码注释
 settings-max-tabs-desc = 超出后自动关闭最久未用的标签，未保存和已固定的除外，0 为不限制
+settings-search-preview-chars-desc = 搜索结果每行显示的字符数上限（含匹配之前的部分），0 为不截断
+settings-search-preview-before-desc = 预览中匹配之前最多保留的字符数
 settings-http-response-beside-desc = 发送 .http 请求后，响应显示在请求文件旁的窗格，而不是新标签
 settings-open-places-beside-desc = 单击浮窗列表中的定义、实现或用法时，在旁边的窗格打开，关闭后在当前窗格打开
 settings-wheel-zoom-desc = 按住 Ctrl（macOS 为 ⌘）滚动滚轮，缩放编辑区、终端、Markdown 预览、PDF 和图片

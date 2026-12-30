@@ -268,6 +268,20 @@ impl App {
                 Config::MAX_TABS_RANGE,
                 Integer(1.0),
             ),
+            Setting::SearchPreviewChars => (
+                self.config
+                    .search_preview_chars
+                    .unwrap_or(Config::SEARCH_PREVIEW_CHARS) as f32,
+                Config::SEARCH_PREVIEW_CHARS_RANGE,
+                Integer(10.0),
+            ),
+            Setting::SearchPreviewBefore => (
+                self.config
+                    .search_preview_before
+                    .unwrap_or(Config::SEARCH_PREVIEW_BEFORE) as f32,
+                Config::SEARCH_PREVIEW_BEFORE_RANGE,
+                Integer(1.0),
+            ),
             Setting::GitScanDepth => (
                 self.repository_scan_depth() as f32,
                 Config::REPOSITORY_SCAN_DEPTH_RANGE,
@@ -467,6 +481,8 @@ impl App {
                 self.ensure_caret_visible();
             }
             Setting::MaxTabs => self.config.max_tabs = Some(next as usize),
+            Setting::SearchPreviewChars => self.config.search_preview_chars = Some(next as usize),
+            Setting::SearchPreviewBefore => self.config.search_preview_before = Some(next as usize),
             // 加深后查找新增的层；减少层数不移除已列出的仓库。
             Setting::GitScanDepth => {
                 self.config.repository_scan_depth = Some(next as usize);
