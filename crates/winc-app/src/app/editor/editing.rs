@@ -412,12 +412,12 @@ impl App {
     }
 
     /// 返回编辑区内容的总高度（逻辑像素），供滚动条使用：可滚动的距离加一屏高度。
-    pub(in crate::app) fn content_height(&self) -> f32 {
+    pub(crate) fn content_height(&self) -> f32 {
         scroll_content_height(
             self.max_scroll_line(),
             self.scroll_track().h,
             self.fonts.line_height,
-        )
+        ) + self.find_scroll_room()
     }
 
     /// 返回编辑区竖直滚动条的轨道，供绘制和点击共用。
@@ -982,6 +982,10 @@ impl App {
             return;
         };
         let revision = doc.revision;
+        let keep_folds = matches!(command, Command::CopyLines { .. })
+            || doc
+                .history_transaction(&command)
+                .is_some_and(|t| matches!(t.kind, winc_core::EditKind::CopyLines { .. }));
         doc.execute_with_auto_pairs(command, page, tab_width, self.config.auto_pairs);
         // 编辑使进行中的文本拖动失效：马上结束，指针形状随之恢复（见 `end_stale_text_drag`）。
         if doc.revision != revision {
@@ -1002,7 +1006,12 @@ impl App {
             }
         }
 
-        if !select_all {
+        if keep_folds
+            && let Some(doc) = self.editor.active()
+            && let Some(pos) = doc.folded_selection_caret(doc.selection)
+        {
+            self.reveal_position(Some(pos));
+        } else if !select_all {
             self.ensure_caret_visible();
         }
         self.reset_blink();
@@ -1044,6 +1053,7 @@ impl App {
 
     /// 更新选区和光标。查找跳转按整段匹配定位，其他操作按光标定位。
     pub(super) fn place_selection(&mut self, selection: Selection) {
+        self.vim_commit_insert_prefix();
         if let Some(doc) = self.editor.active_mut() {
             doc.selection = selection;
             doc.goal_cell = None;

@@ -906,17 +906,6 @@ impl App {
         }
     }
 
-    /// 安排一次合并节流后的后台刷新；无窗口环境（单元测试）直接同步触发，避免测试等待定时器。
-    pub(super) fn schedule_git_refresh(&mut self) {
-        if self.window.handle.is_none() {
-            self.git_refresh_status();
-            return;
-        }
-        if self.git.refresh_due.is_none() || self.git.running.is_some() {
-            self.git.refresh_due = Some(Instant::now() + WATCH_COALESCE);
-        }
-    }
-
     /// 刷新仓库状态以及分支、储藏列表（含低频仓库配置），提交视图列着其他仓库时一并重读它们。
     ///
     /// 不在仓库中时不做任何操作；正在刷新时，完成后再补做一次。
@@ -1136,10 +1125,13 @@ impl App {
                     }
                     self.carry_checks_in();
                     self.carry_commit_rows(old, rows);
+                    let mut refs_updated = false;
                     if let Some(refs) = outcome.refs {
+                        refs_updated = true;
                         let before =
                             std::mem::replace(&mut self.git.branches, Arc::new(refs.branches));
                         self.prune_favorite_branches();
+                        self.prune_log_trunk_branch();
                         self.git.stashes = refs.stashes;
                         self.git.tags = refs.tags;
                         self.git.recent_branches = refs.recent_branches;
@@ -1219,6 +1211,9 @@ impl App {
                             self.git.log_reload_due = Some(Instant::now() + LOG_RELOAD_COALESCE);
                         }
                         self.git.commit.history.outdate();
+                    }
+                    if refs_updated && self.git.log_reload_due.is_none() {
+                        self.sync_log_trunks();
                     }
                 }
                 Err(e) => {
