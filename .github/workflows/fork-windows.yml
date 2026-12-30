@@ -8,25 +8,12 @@ on:
 permissions:
   contents: read
 
+env:
+  # The app embeds these at compile time and checks for updates from our own feed.
+  WINC_UPDATE_CHANNELS: stable=https://winc-updates.gowxx.com
+  WINC_UPDATE_PUBLIC_KEY: UbgVcX3jCrBbtxeAOVn12r5bXVvG+TMZWuu2AAazvtg=
+
 jobs:
-  windows-x64:
-    runs-on: windows-2022
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Build winc and winc-pty
-        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p winc -p winc-pty
-
-      - name: Upload executables
-        uses: actions/upload-artifact@v4
-        with:
-          name: fork-windows-x64
-          path: |
-            target/x86_64-pc-windows-msvc/release/winc.exe
-            target/x86_64-pc-windows-msvc/release/winc-pty.exe
-          if-no-files-found: error
-
   linux-server:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -47,4 +34,59 @@ jobs:
         with:
           name: fork-server-linux-x86_64
           path: winc-server-Linux-x86_64
+          if-no-files-found: error
+
+  windows-x64:
+    needs: linux-server
+    runs-on: windows-2022
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build winc and winc-pty
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p winc -p winc-pty
+
+      - name: Download Linux server
+        uses: actions/download-artifact@v4
+        with:
+          name: fork-server-linux-x86_64
+          path: target/remote-server
+
+      - name: Icons and console host
+        run: |
+          cargo xtask icons "target/x86_64-pc-windows-msvc/release/bundle/icons"
+          pwsh -NoProfile -File release/windows/conpty.ps1 -Destination "target/x86_64-pc-windows-msvc/release" -Target x86_64-pc-windows-msvc
+
+      - name: Write build config
+        shell: pwsh
+        run: |
+          $v = (node release/common/version.mjs).Trim()
+          $msi = (node -e "import('./release/common/config.mjs').then(m => console.log(m.msiVersion(process.argv[1])))" $v).Trim()
+          @{ version = $v; msiVersion = $msi } | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP/build-config.json"
+          Get-Content "$env:RUNNER_TEMP/build-config.json"
+
+      - name: Install NSIS and WiX
+        shell: pwsh
+        run: |
+          choco install nsis --version=3.11 --allow-downgrade --yes --no-progress
+          choco install wixtoolset --version=3.14.1 --allow-downgrade --yes --no-progress
+
+      - name: Build NSIS installer
+        shell: pwsh
+        run: pwsh -NoProfile -File release/windows/package.ps1 -Phase installers -Target x86_64-pc-windows-msvc
+
+      - name: Upload executables
+        uses: actions/upload-artifact@v4
+        with:
+          name: fork-windows-x64
+          path: |
+            target/x86_64-pc-windows-msvc/release/winc.exe
+            target/x86_64-pc-windows-msvc/release/winc-pty.exe
+          if-no-files-found: error
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: fork-installer
+          path: target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
