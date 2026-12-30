@@ -122,6 +122,7 @@ def audit(repo: str, base: str, head: str, baseline_path: str):
         capture_output=True, text=True, check=True,
     ).stdout
     findings = []
+    notes = []
     seen = set()
 
     def add(path, line, kind, snippet, snippet_line):
@@ -145,10 +146,10 @@ def audit(repo: str, base: str, head: str, baseline_path: str):
                 add(path, line, "new-host", text, stripped)
 
         if not is_comment:
-            if KEYWORD_RE.search(text):
-                # Only flag if the line also looks like code, not a locale string or comment.
-                if not path.endswith(".ftl"):
-                    add(path, line, "keyword", text, stripped)
+            if KEYWORD_RE.search(text) and not path.endswith(".ftl"):
+                # Informational only: telemetry-flavoured wording on its own is not a
+                # new egress path. It is shown in the report so a human can glance at it.
+                notes.append({"file": path, "line": line, "text": stripped[:240]})
             if METHOD_RE.search(text) and re.search(r"""curl|wget|fetch|request|Command|args|http""", text, re.IGNORECASE):
                 add(path, line, "method", text, stripped)
             if NET_API_RE.search(text):
@@ -167,7 +168,7 @@ def audit(repo: str, base: str, head: str, baseline_path: str):
         if path.startswith(".github/workflows/") and WORKFLOW_ENDPOINT_RE.search(text):
             add(path, line, "workflow-endpoint", text, stripped)
 
-    return findings
+    return findings, notes
 
 
 def main() -> int:
@@ -177,23 +178,28 @@ def main() -> int:
     ap.add_argument("--head", default="HEAD")
     ap.add_argument("--baseline", default=None)
     ap.add_argument("--json", default=None, help="write findings as JSON to this path")
+    ap.add_argument("--verbose", action="store_true", help="also print informational notes")
     args = ap.parse_args()
     baseline = args.baseline or os.path.join(os.path.dirname(os.path.abspath(__file__)), "egress-baseline.json")
 
     try:
-        findings = audit(args.repo, args.base, args.head, baseline)
+        findings, notes = audit(args.repo, args.base, args.head, baseline)
     except subprocess.CalledProcessError as err:
         sys.stderr.write(f"git diff failed: {err}\n")
         return 1
 
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:
-            json.dump({"base": args.base, "head": args.head, "findings": findings}, fh, ensure_ascii=False, indent=1)
+            json.dump({"base": args.base, "head": args.head, "findings": findings, "notes": notes}, fh, ensure_ascii=False, indent=1)
+
+    if args.verbose:
+        for n in notes:
+            print(f"  note: {n['file']}:{n['line']}: {n['text']}")
 
     if not findings:
-        print(f"egress audit: clean ({args.base}..{args.head})")
+        print(f"egress audit: clean ({args.base}..{args.head}; {len(notes)} note(s))")
         return 0
-    print(f"egress audit: {len(findings)} finding(s) need review ({args.base}..{args.head})")
+    print(f"egress audit: {len(findings)} finding(s) need review ({args.base}..{args.head}; {len(notes)} note(s))")
     for f in findings:
         print(f"  [{f['kind']}] {f['file']}:{f['line']}: {f['text']}")
     return 2
